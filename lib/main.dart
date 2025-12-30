@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
-
-final player = AudioPlayer()..setReleaseMode(ReleaseMode.loop);
+import 'package:intl/intl.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 void main() {
   runApp(const MyApp());
@@ -13,292 +12,512 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(),
+      title: '簡單記帳',
+      theme: ThemeData(primarySwatch: Colors.blue, useMaterial3: true),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('zh', 'TW')],
+      home: const ExpenseScreen(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key});
+// 1. 定義類型：支出 vs 收益
+enum RecordType { expense, income }
 
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
+// 2. 支出類別
+enum ExpenseCategory { breakfast, lunch, dinner, drinks, other }
+
+// 3. 收益類別 (新增)
+enum IncomeCategory { salary, bonus, investment, other }
+
+class ExpenseItem {
+  final String id;
+  final String title;
+  final double amount;
+  final DateTime date;
+  final RecordType type; // 新增：紀錄類型
+  final ExpenseCategory? expenseCategory; // 如果是支出，存這個
+  final IncomeCategory? incomeCategory; // 如果是收益，存這個
+
+  ExpenseItem({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.date,
+    required this.type,
+    this.expenseCategory,
+    this.incomeCategory,
+  });
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  final tabs = [Screen1(), Screen2(), Screen3(), Screen4()];
+class ExpenseScreen extends StatefulWidget {
+  const ExpenseScreen({super.key});
 
-  int previousIndex = 0;
-  int currentIndex = 0;
+  @override
+  State<ExpenseScreen> createState() => _ExpenseScreenState();
+}
+
+class _ExpenseScreenState extends State<ExpenseScreen> {
+  final List<ExpenseItem> _expenses = [];
+
+  Map<String, List<ExpenseItem>> get _groupedExpenses {
+    _expenses.sort((a, b) => b.date.compareTo(a.date));
+
+    Map<String, List<ExpenseItem>> groups = {};
+    for (var expense in _expenses) {
+      String monthKey = DateFormat('yyyy 年 MM 月').format(expense.date);
+      if (!groups.containsKey(monthKey)) {
+        groups[monthKey] = [];
+      }
+      groups[monthKey]!.add(expense);
+    }
+    return groups;
+  }
+
+  // 取得圖示邏輯 (根據類型判斷)
+  IconData _getIcon(ExpenseItem item) {
+    if (item.type == RecordType.expense) {
+      switch (item.expenseCategory!) {
+        case ExpenseCategory.breakfast:
+          return Icons.breakfast_dining;
+        case ExpenseCategory.lunch:
+          return Icons.lunch_dining;
+        case ExpenseCategory.dinner:
+          return Icons.dinner_dining;
+        case ExpenseCategory.drinks:
+          return Icons.local_cafe;
+        case ExpenseCategory.other:
+          return Icons.money_off;
+      }
+    } else {
+      // 收益圖示
+      switch (item.incomeCategory!) {
+        case IncomeCategory.salary:
+          return Icons.work;
+        case IncomeCategory.bonus:
+          return Icons.star;
+        case IncomeCategory.investment:
+          return Icons.trending_up;
+        case IncomeCategory.other:
+          return Icons.attach_money;
+      }
+    }
+  }
+
+  // 取得名稱邏輯
+  String _getCategoryName(ExpenseItem item) {
+    if (item.type == RecordType.expense) {
+      switch (item.expenseCategory!) {
+        case ExpenseCategory.breakfast:
+          return '早餐';
+        case ExpenseCategory.lunch:
+          return '午餐';
+        case ExpenseCategory.dinner:
+          return '晚餐';
+        case ExpenseCategory.drinks:
+          return '飲料';
+        case ExpenseCategory.other:
+          return '其他支出';
+      }
+    } else {
+      switch (item.incomeCategory!) {
+        case IncomeCategory.salary:
+          return '薪水';
+        case IncomeCategory.bonus:
+          return '獎金';
+        case IncomeCategory.investment:
+          return '投資';
+        case IncomeCategory.other:
+          return '其他收益';
+      }
+    }
+  }
+
+  void _openAddExpenseOverlay() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => NewExpense(onAddExpense: _addExpense),
+    );
+  }
+
+  void _addExpense(ExpenseItem expense) {
+    setState(() {
+      _expenses.add(expense);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (currentIndex == 0) player.play(AssetSource("1.mp3"));
+    final groupedData = _groupedExpenses;
+    final months = groupedData.keys.toList();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text("我的自傳"),
-        centerTitle: true,
+        title: const Text('我的記帳本'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      ),
-      body: tabs[currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.blue,
-        selectedItemColor: Colors.white,
-        selectedFontSize: 18,
-        unselectedFontSize: 14,
-        iconSize: 30,
-        currentIndex: currentIndex,
-        items: [
-          BottomNavigationBarItem(
-            icon: currentIndex == 0
-                ? Image.asset('assets/a1.png', width: 40, height: 40)
-                : Image.asset('assets/a11.png', width: 30, height: 30),
-            label: "自我介紹",
-          ),
-          BottomNavigationBarItem(
-            icon: currentIndex == 1
-                ? Image.asset('assets/a2.png', width: 40, height: 40)
-                : Image.asset('assets/a21.png', width: 30, height: 30),
-            label: "學習歷程",
-          ),
-          BottomNavigationBarItem(
-            icon: currentIndex == 2
-                ? Image.asset('assets/a3.jpg', width: 40, height: 40)
-                : Image.asset('assets/a31.jpg', width: 30, height: 30),
-            label: "學習計畫",
-          ),
-          BottomNavigationBarItem(
-            icon: currentIndex == 3
-                ? Image.asset('assets/a4.png', width: 40, height: 40)
-                : Image.asset('assets/a41.png', width: 30, height: 30),
-            label: "興趣",
+        actions: [
+          IconButton(
+            onPressed: _openAddExpenseOverlay,
+            icon: const Icon(Icons.add),
           ),
         ],
-        onTap: (index) {
-          setState(() {
-            previousIndex = currentIndex;
-            currentIndex = index;
-            if (index == 0) {
-              if (previousIndex == currentIndex) player.resume();
-              player.stop();
-              player.play(AssetSource("1.mp3"));
-            }
-            if (index == 1) {
-              if (previousIndex == currentIndex) player.resume();
-              player.stop();
-              player.play(AssetSource("2.mp3"));
-            }
-            if (index == 2) {
-              if (previousIndex == currentIndex) player.resume();
-              player.stop();
-              player.play(AssetSource("3.mp3"));
-            }
-            if (index == 3) {
-              if (previousIndex == currentIndex) player.resume();
-              player.stop();
-              player.play(AssetSource("4.mp3"));
-            }
-          });
-        },
+      ),
+      body: _expenses.isEmpty
+          ? const Center(child: Text("目前沒有資料，點擊 + 新增"))
+          : ListView.builder(
+              padding: const EdgeInsets.only(bottom: 80),
+              itemCount: months.length,
+              itemBuilder: (ctx, index) {
+                final monthKey = months[index];
+                final itemsInMonth = groupedData[monthKey]!;
+
+                // ★ 計算該月結餘 (收益 - 支出)
+                double monthlyTotal = 0;
+                for (var item in itemsInMonth) {
+                  if (item.type == RecordType.income) {
+                    monthlyTotal += item.amount;
+                  } else {
+                    monthlyTotal -= item.amount;
+                  }
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 月份標題
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 16,
+                      ),
+                      color: Colors.grey.shade200,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            monthKey,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '結餘: \$${monthlyTotal.toStringAsFixed(0)}',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              // 結餘大於0顯示藍色，小於0顯示紅色
+                              color: monthlyTotal >= 0
+                                  ? Colors.blue
+                                  : Colors.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // 列表項目
+                    ...itemsInMonth.map((item) {
+                      final isIncome = item.type == RecordType.income;
+                      return Card(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: isIncome
+                                ? Colors.green.shade100
+                                : Colors.red.shade100,
+                            child: Icon(
+                              _getIcon(item),
+                              color: isIncome
+                                  ? Colors.green.shade800
+                                  : Colors.red.shade800,
+                            ),
+                          ),
+                          title: Text(
+                            item.title,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            '${_getCategoryName(item)} • ${DateFormat('MM/dd').format(item.date)}',
+                          ),
+                          trailing: Text(
+                            // 收益前面加 + 號，支出維持原樣
+                            '${isIncome ? "+ " : "- "}\$${item.amount.toStringAsFixed(0)}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: isIncome ? Colors.green : Colors.black87,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 8),
+                  ],
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _openAddExpenseOverlay,
+        child: const Icon(Icons.add),
       ),
     );
   }
 }
 
-class Screen1 extends StatelessWidget {
-  Screen1({super.key});
+class NewExpense extends StatefulWidget {
+  final void Function(ExpenseItem expense) onAddExpense;
 
-  String s1 =
-      "我是一名獨生子，從小在父母的細心照顧下成長。父親是一位工程師，母親則是全職家庭主婦。由於家中成員單純，父母給予我充分的關懷與引導，讓我在一個穩定而充滿愛的環境中成長。這樣的家庭氛圍不僅讓我學會自律與負責，也培養了我獨立思考的能力。我個性開朗，生活態度樂觀，對各種事物都保持著好奇心與熱忱。由於從小受到父親理性思維的影響，我在學習與解決問題時擅長運用邏輯分析；同時，我也擁有豐富的想像力，能在面對挑戰時提出創新的想法與解法。在團體中，我是一位積極的隊友，對團隊合作充滿責任感。無論是學業上的報告、專題製作，或是工作上的協作任務，我都會盡全力投入，確保能與夥伴們一起達成共同目標。展望未來，我希望能在公司中發揮所長，善用自己的邏輯思維與創造力，積極學習新知識，並持續提升專業能力。我相信只要用心投入、腳踏實地，就能在工作中創造價值，為團隊與公司做出貢獻。";
+  const NewExpense({super.key, required this.onAddExpense});
+
+  @override
+  State<NewExpense> createState() => _NewExpenseState();
+}
+
+class _NewExpenseState extends State<NewExpense> {
+  final _titleController = TextEditingController();
+  final _amountController = TextEditingController();
+  DateTime? _selectedDate;
+
+  // 新增狀態變數
+  RecordType _selectedType = RecordType.expense; // 預設是支出
+  ExpenseCategory _selectedExpenseCategory = ExpenseCategory.breakfast;
+  IncomeCategory _selectedIncomeCategory = IncomeCategory.salary;
+
+  void _presentDatePicker() async {
+    final now = DateTime.now();
+    final firstDate = DateTime(now.year - 1, now.month, now.day);
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: firstDate,
+      lastDate: now,
+      locale: const Locale('zh', 'TW'),
+    );
+    if (pickedDate != null) {
+      setState(() {
+        _selectedDate = pickedDate;
+      });
+    }
+  }
+
+  void _submitData() {
+    final enteredAmount = double.tryParse(_amountController.text);
+    final amountIsInvalid = enteredAmount == null || enteredAmount <= 0;
+
+    if (_titleController.text.trim().isEmpty ||
+        amountIsInvalid ||
+        _selectedDate == null) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('資料不完整'),
+          content: const Text('請確保標題、金額與日期皆已輸入。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('好的'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    widget.onAddExpense(
+      ExpenseItem(
+        id: DateTime.now().toString(),
+        title: _titleController.text,
+        amount: enteredAmount,
+        date: _selectedDate!,
+        type: _selectedType, // 傳入選擇的類型
+        expenseCategory: _selectedType == RecordType.expense
+            ? _selectedExpenseCategory
+            : null,
+        incomeCategory: _selectedType == RecordType.income
+            ? _selectedIncomeCategory
+            : null,
+      ),
+    );
+    Navigator.pop(context);
+  }
+
+  // 取得支出類別中文名 (輔助方法)
+  String _getExpenseName(ExpenseCategory category) {
+    switch (category) {
+      case ExpenseCategory.breakfast:
+        return '早餐';
+      case ExpenseCategory.lunch:
+        return '午餐';
+      case ExpenseCategory.dinner:
+        return '晚餐';
+      case ExpenseCategory.drinks:
+        return '飲料';
+      case ExpenseCategory.other:
+        return '其他支出';
+    }
+  }
+
+  // 取得收益類別中文名 (輔助方法)
+  String _getIncomeName(IncomeCategory category) {
+    switch (category) {
+      case IncomeCategory.salary:
+        return '薪水';
+      case IncomeCategory.bonus:
+        return '獎金';
+      case IncomeCategory.investment:
+        return '投資';
+      case IncomeCategory.other:
+        return '其他收益';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          //標題
-          Padding(
-            padding: EdgeInsets.fromLTRB(30, 20, 30, 20),
-            child: Text(
-              "Who am I",
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-            ),
-          ),
-          //自傳部分
-          Container(
-            padding: EdgeInsets.all(20),
-            margin: EdgeInsets.fromLTRB(30, 0, 30, 30),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.black, width: 3),
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(color: Colors.amberAccent, offset: Offset(6, 6)),
-              ],
-            ),
-            child: Text(s1, style: TextStyle(fontSize: 20)),
-          ),
-          SizedBox(height: 15),
-          Container(
-            color: Colors.redAccent,
-            child: Image.asset('assets/a1.png'),
-            width: 200,
-            height: 200,
-          ),
-          SizedBox(height: 25),
+          // ★ 頂部切換按鈕區
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: Colors.purple,
-                    width: 2,
-                    style: BorderStyle.solid,
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () =>
+                      setState(() => _selectedType = RecordType.expense),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _selectedType == RecordType.expense
+                        ? Colors.red.shade100
+                        : Colors.grey.shade200,
+                    foregroundColor: _selectedType == RecordType.expense
+                        ? Colors.red.shade900
+                        : Colors.black,
                   ),
-                  borderRadius: BorderRadius.circular(30),
-                  image: DecorationImage(
-                    image: AssetImage('assets/a2.png'),
-                    fit: BoxFit.cover,
-                  ),
+                  child: const Text('支出'),
                 ),
               ),
-              //SizedBox(width: 10,),
-              Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: Colors.purple,
-                    width: 2,
-                    style: BorderStyle.solid,
+              const SizedBox(width: 16),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () =>
+                      setState(() => _selectedType = RecordType.income),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _selectedType == RecordType.income
+                        ? Colors.green.shade100
+                        : Colors.grey.shade200,
+                    foregroundColor: _selectedType == RecordType.income
+                        ? Colors.green.shade900
+                        : Colors.black,
                   ),
-                  borderRadius: BorderRadius.circular(30),
-                  image: DecorationImage(
-                    image: AssetImage('assets/a3.jpg'),
-                    fit: BoxFit.cover,
-                  ),
+                  child: const Text('收益'),
                 ),
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
 
-class Screen2 extends StatelessWidget {
-  const Screen2({super.key});
+          const SizedBox(height: 16),
 
-  @override
-  Widget build(BuildContext context) {
-    // 您可以使用任何您喜歡的佈局 Widget，例如 Column, Center, etc.
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '股票健診系統',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          TextField(
+            controller: _titleController,
+            maxLength: 50,
+            decoration: const InputDecoration(label: Text('項目名稱')),
           ),
-          Image.asset(
-            'assets/a5.png',
-            width: 500, // 您可以自訂寬度
-            height: 500, // 您可以自訂高度
-          ),
-        ],
-      ),
-    );
-  }
-}
 
-class Screen3 extends StatelessWidget {
-  const Screen3({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      child: Column(
-        children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [Text("大三時期", style: TextStyle(fontSize: 24))],
-          ),
-          SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
             children: [
-              Container(
-                height: 200,
-                width: 140,
-                //width: 200,
-                child: ListView(
+              Expanded(
+                child: TextField(
+                  controller: _amountController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    prefixText: '\$ ',
+                    label: Text('金額'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Text("1. 學好日文", style: TextStyle(fontSize: 20)),
-                    Text("2. 製作專題", style: TextStyle(fontSize: 20)),
-                    Text("3. 維持班排", style: TextStyle(fontSize: 20)),
-                    Text("4. 準備研究所", style: TextStyle(fontSize: 20)),
+                    Text(
+                      _selectedDate == null
+                          ? '尚未選擇日期'
+                          : DateFormat('yyyy/MM/dd').format(_selectedDate!),
+                    ),
+                    IconButton(
+                      onPressed: _presentDatePicker,
+                      icon: const Icon(Icons.calendar_month),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          SizedBox(height: 10),
-          Row(),
-          SizedBox(height: 10),
-          Row(),
-          SizedBox(height: 10),
-          Row(),
-        ],
-      ),
-    );
-  }
-}
+          const SizedBox(height: 16),
 
-class Screen4 extends StatelessWidget {
-  const Screen4({super.key});
+          // ★ 動態顯示下拉選單
+          if (_selectedType == RecordType.expense)
+            DropdownButtonFormField<ExpenseCategory>(
+              value: _selectedExpenseCategory,
+              items: ExpenseCategory.values.map((category) {
+                return DropdownMenuItem(
+                  value: category,
+                  child: Text(_getExpenseName(category)),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() {
+                  _selectedExpenseCategory = value;
+                });
+              },
+              decoration: const InputDecoration(label: Text('支出類別')),
+            )
+          else
+            DropdownButtonFormField<IncomeCategory>(
+              value: _selectedIncomeCategory,
+              items: IncomeCategory.values.map((category) {
+                return DropdownMenuItem(
+                  value: category,
+                  child: Text(_getIncomeName(category)),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() {
+                  _selectedIncomeCategory = value;
+                });
+              },
+              decoration: const InputDecoration(label: Text('收益類別')),
+            ),
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      child: Column(
-        children: [
+          const SizedBox(height: 24),
+
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [Text("興趣", style: TextStyle(fontSize: 24))],
-          ),
-          SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Container(
-                height: 200,
-                width: 240,
-                //width: 200,
-                child: ListView(
-                  children: [
-                    Text("1. 籃球、羽球、保齡球", style: TextStyle(fontSize: 20)),
-                    Text("2. 泡咖啡", style: TextStyle(fontSize: 20)),
-                    Text("3. 研究金融市場", style: TextStyle(fontSize: 20)),
-                  ],
-                ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('取消'),
               ),
+              ElevatedButton(onPressed: _submitData, child: const Text('儲存')),
             ],
           ),
-          SizedBox(height: 10),
-          Row(),
-          SizedBox(height: 10),
-          Row(),
-          SizedBox(height: 10),
-          Row(),
         ],
       ),
     );
